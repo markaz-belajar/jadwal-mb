@@ -465,6 +465,7 @@ body{background:#F4F6FA;}
 
 /* ══ UKURAN BADGE TIPE KELAS LEBIH KECIL ══ */
 .tg{font-size:7px;padding:1px 4px;letter-spacing:.03em;}
+
 </style>
 </head>
 <body>
@@ -913,6 +914,65 @@ window.deleteStud=async id=>{
 };
 
 function togAddStud(){const c=document.getElementById('addStudCard');c.style.display=c.style.display==='none'?'block':'none';if(c.style.display==='block')document.getElementById('sName').focus();}
+
+/* Zona: urut program lalu nama (R1 di atas R2) */
+const _zcmp=(a,b)=>{const pa=a.program==='preschool'?0:1,pb=b.program==='preschool'?0:1;return (pa-pb)||a.name.localeCompare(b.name,'id',{numeric:true,sensitivity:'base'});};
+const _rZonesBase2=rZones;
+rZones=function(){S.zones.sort(_zcmp);_rZonesBase2();};
+
+/* Siswa: kelompok per kelas, nonaktif di dalam sub, header bisa klik untuk filter */
+let stFilt={program:'',zone:'',grade:'',status:''},stNameDir=1,stOffOpen=false;
+const gradeKey=s=>s.program==='preschool'?'Preschool':(/^\d+$/.test(String(s.grade||'').trim())?'Kelas '+String(s.grade).trim():'Lainnya');
+const gOrd=k=>k==='Preschool'?0:k.startsWith('Kelas ')?1+parseInt(k.slice(6)):99;
+function stNameSort(){stNameDir*=-1;renderStudGrouped();}
+function stToggleOff(){stOffOpen=!stOffOpen;renderStudGrouped();}
+function stSetFilt(key,v){stFilt[key]=v;stClosePop();renderStudGrouped();}
+function stClosePop(){const p=document.getElementById('stPop');if(p)p.remove();}
+function stClosePopOnce(){stClosePop();document.removeEventListener('click',stClosePopOnce);}
+function stPopOpen(ev,key){
+  ev.stopPropagation();stClosePop();
+  const opts={
+    program:[['','Semua'],['preschool','Preschool'],['elementary','Elementary']],
+    zone:[['','Semua']].concat([...new Set(S.students.map(s=>s.zone).filter(Boolean))].sort().map(z=>[z,z])),
+    grade:[['','Semua']].concat([...new Set(S.students.map(gradeKey))].sort((a,b)=>gOrd(a)-gOrd(b)).map(g=>[g,g])),
+    status:[['','Semua'],['Aktif','Aktif'],['Off','Off']]
+  }[key];
+  const r=ev.currentTarget.getBoundingClientRect();
+  const pop=document.createElement('div');pop.id='stPop';
+  pop.style.cssText=`position:fixed;top:${r.bottom+4}px;left:${Math.max(8,Math.min(r.left,window.innerWidth-180))}px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:6px;z-index:999;min-width:160px;max-height:50vh;overflow-y:auto;`;
+  pop.innerHTML=opts.map(([v,l])=>`<button style="display:block;width:100%;text-align:left;padding:7px 10px;border:none;background:${(stFilt[key]||'')===v?'var(--blue-light)':'transparent'};border-radius:8px;font-size:12px;cursor:pointer;color:var(--ink);font-family:var(--font);" onclick="stSetFilt('${key}','${v}')">${l}</button>`).join('');
+  document.body.appendChild(pop);
+  setTimeout(()=>document.addEventListener('click',stClosePopOnce),0);
+}
+function renderStudGrouped(){
+  const tb=document.getElementById('studTbl');if(!tb)return;
+  const th=tb.parentElement.querySelector('thead');
+  const ind=k=>stFilt[k]?' <span style="color:var(--blue)">●</span>':'';
+  const hs='cursor:pointer;user-select:none;';
+  th.innerHTML=`<tr><th style="${hs}" onclick="stNameSort()">NAMA ${stNameDir===1?'↑':'↓'}</th><th style="${hs}" onclick="stPopOpen(event,'program')">PROGRAM${ind('program')}</th><th style="${hs}" onclick="stPopOpen(event,'zone')">ZONA${ind('zone')}</th><th style="${hs}" onclick="stPopOpen(event,'grade')">KELAS${ind('grade')}</th><th style="${hs}" onclick="stPopOpen(event,'status')">STATUS${ind('status')}</th></tr>`;
+  const match=s=>(!stFilt.program||s.program===stFilt.program)&&(!stFilt.zone||s.zone===stFilt.zone)&&(!stFilt.grade||gradeKey(s)===stFilt.grade);
+  const list=S.students.filter(match);
+  const cmp=(a,b)=>stNameDir*a.name.localeCompare(b.name,'id',{sensitivity:'base'});
+  const act=list.filter(s=>s.active!==false).sort(cmp);
+  const off=list.filter(s=>s.active===false).sort(cmp);
+  const showAct=stFilt.status!=='Off';
+  const showOffSec=stFilt.status!=='Aktif';
+  const openOff=stFilt.status==='Off'||stOffOpen;
+  const rowHtml=s=>`<tr onclick="openStudKelola(${s.id})" style="cursor:pointer;"><td>${s.name}${s.fromSheets?' <span class="chip cg" style="font-size:9px;padding:1px 6px;">Sheets</span>':''}</td><td>${s.program||'—'}</td><td>${s.zone||'<span style="color:var(--red);font-size:11px;">—</span>'}</td><td>${s.grade||'-'}</td><td><span class="chip ${s.active!==false?'cg':'cGray'}">${s.active!==false?'Aktif':'Off'}</span></td></tr>`;
+  const head=t=>`<tr><td colspan="5" style="padding:12px 0 4px;font-size:11px;font-weight:700;color:var(--ink-faint);letter-spacing:.06em;text-transform:uppercase;">${t}</td></tr>`;
+  let html='';
+  if(showAct){
+    const g={};act.forEach(s=>{const k=gradeKey(s);(g[k]=g[k]||[]).push(s);});
+    Object.keys(g).sort((a,b)=>gOrd(a)-gOrd(b)).forEach(k=>{html+=head(`${k} · ${g[k].length}`)+g[k].map(rowHtml).join('');});
+  }
+  if(showOffSec&&off.length){
+    html+=`<tr onclick="stToggleOff()" style="cursor:pointer;"><td colspan="5" style="padding:12px 0 4px;font-size:11px;font-weight:700;color:var(--ink-faint);letter-spacing:.06em;text-transform:uppercase;">${openOff?'▾':'▸'} Nonaktif · ${off.length}</td></tr>`;
+    if(openOff)html+=off.map(rowHtml).join('');
+  }
+  tb.innerHTML=html||`<tr><td colspan="5" style="text-align:center;color:var(--ink-faint);padding:16px;">Tidak ada siswa</td></tr>`;
+}
+const _rStudBase2=rStud;
+rStud=function(){_rStudBase2();renderStudGrouped();};
 
 /* ══ INIT ══ */
 document.addEventListener('DOMContentLoaded',async()=>{
