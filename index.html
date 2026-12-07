@@ -467,20 +467,27 @@ body{background:#F4F6FA;}
 .tg{font-size:7px;padding:1px 4px;letter-spacing:.03em;}
 
 
-/* ══ CETAK DAFTAR (ukuran layar iPhone 14) ══ */
+/* ══ CETAK DAFTAR (iPhone 14, gaya UI) ══ */
 #printArea{display:none;}
-#printArea table{width:100%;border-collapse:collapse;font-size:10px;margin-bottom:8px;}
-#printArea th,#printArea td{border-bottom:1px solid #ccc;padding:4px 3px;text-align:left;color:#000;}
-#printArea th{font-weight:700;}
-#printArea .pa-t{font-size:14px;font-weight:800;color:#000;margin-bottom:2px;}
-#printArea .pa-m{font-size:9px;color:#444;margin-bottom:8px;}
-#printArea .pa-h{font-size:11px;font-weight:800;color:#000;margin:8px 0 4px;}
 @media print{
-  @page{size:390px 844px;margin:12px;}
+  @page{size:390px 844px;margin:0;}
+  html,body{background:#fff!important;}
   body *{visibility:hidden!important;}
   #printArea,#printArea *{visibility:visible!important;}
-  #printArea{display:block!important;position:absolute;left:0;top:0;width:100%;background:#fff;}
+  #printArea{display:block!important;position:absolute;left:0;top:0;width:390px;box-sizing:border-box;padding:22px 18px;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact;font-family:var(--font);color:var(--ink);}
 }
+#printArea .pa-hd{display:flex;justify-content:space-between;align-items:flex-end;padding-bottom:10px;border-bottom:1px solid var(--line);margin-bottom:8px;}
+#printArea .pa-ttl{font-family:var(--font-display);font-size:14px;font-weight:800;color:var(--ink);}
+#printArea .pa-sub{font-size:9px;color:var(--ink-faint);margin-top:1px;}
+#printArea .pa-dt{font-size:8px;color:var(--ink-faint);text-align:right;line-height:1.5;}
+#printArea .pa-sec{font-family:var(--font-display);font-size:10px;font-weight:800;color:var(--ink);margin:10px 0 5px;letter-spacing:.02em;}
+#printArea .pa-card{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--surface2,#F7F4EE);border:1px solid var(--line);border-left:3px solid var(--blue);border-radius:10px;padding:6px 9px;margin-bottom:5px;}
+#printArea .pa-card.pre{border-left-color:#D98E04;}
+#printArea .pa-z{font-size:10px;font-weight:700;color:var(--ink);}
+#printArea .pa-g{font-size:8px;color:var(--ink-faint);margin-top:1px;}
+#printArea .pa-r{text-align:right;font-size:8px;color:var(--ink-faint);line-height:1.4;}
+#printArea .pa-j{font-size:9px;font-weight:700;color:var(--ink);}
+#printArea .pa-ft{font-size:7px;color:var(--ink-faint);margin-top:10px;text-align:center;}
 </style>
 </head>
 <body>
@@ -627,7 +634,7 @@ body{background:#F4F6FA;}
       <div id="msub-zones">
         <div class="card">
           <div class="ctitle"><svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>Tambah Zona</div>
-          <form id="zoneForm"><div class="gr3"><div class="fg"><div class="fl">Program</div><select id="zProg" class="inp" onchange="zPreview()"><option value="">Pilih</option><option value="preschool">Preschool</option><option value="elementary">Elementary</option></select></div><div class="fg"><div class="fl">Mata Pelajaran</div><select id="zSubj" class="inp" onchange="zPreview()"><option value="">Pilih</option><option>Calistung</option><option>MTK</option><option>Eng</option><option>Mapel</option><option>Tahfidz</option></select></div><div class="fg"><div class="fl">Jenis</div><select id="zKind" class="inp" onchange="zPreview()"><option value="regular">Reguler (R)</option><option value="private">Private (Pv)</option></select></div></div><div class="gr2" style="margin-top:10px;"><div class="fg"><div class="fl">Nama Zona (otomatis)</div><input id="zName" class="inp" readonly placeholder="pilih program &amp; mapel"></div><div class="fg"><div class="fl">&nbsp;</div><button type="submit" class="btn btn-g" style="width:100%;">Tambah</button></div></div></form>
+          <form id="zoneForm"><div class="gr3"><div class="fg"><div class="fl">Program</div><select id="zProg" class="inp" onchange="zSubjFill()"><option value="">Pilih</option><option value="preschool">Preschool</option><option value="elementary">Elementary</option></select></div><div class="fg"><div class="fl">Mata Pelajaran</div><select id="zSubj" class="inp" onchange="zPreview()"><option value="">Pilih program dulu</option></select></div><div class="fg"><div class="fl">Jenis</div><select id="zKind" class="inp" onchange="zPreview()"><option value="regular">Reguler (R)</option><option value="private">Private (Pv)</option></select></div></div><div class="gr2" style="margin-top:10px;"><div class="fg"><div class="fl">Nama Zona (otomatis)</div><input id="zName" class="inp" readonly placeholder="pilih program &amp; mapel"></div><div class="fg"><div class="fl">&nbsp;</div><button type="submit" class="btn btn-g" style="width:100%;">Tambah</button></div></div></form>
         </div>
         <div class="card"><table class="dtbl"><thead><tr><th>Program</th><th>Zona</th><th>Siswa</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="zonesTbl"></tbody></table></div>
       </div>
@@ -989,11 +996,17 @@ function renderStudGrouped(){
 const _rStudBase2=rStud;
 rStud=function(){_rStudBase2();renderStudGrouped();};
 
-/* Zona: nama otomatis dari mata pelajaran + jenis (R = reguler, Pv = private) + nomor berikutnya */
+/* Zona: nama otomatis dari mapel + jenis (R = reguler, Pv = private) + nomor berikutnya */
+const ZSUBJ={preschool:['Calistung','Tahfidz'],elementary:['MTK','Eng','Mapel','Tahfidz']};
 function zParse(n){const m=String(n||'').match(/^(.+?)\s*-\s*(Pv|R)(\d+)$/i);return m?{subj:m[1].trim(),kind:m[2].toLowerCase()==='pv'?'private':'regular',num:parseInt(m[3],10)}:null;}
 function zNext(subj,kind){let mx=0;S.zones.forEach(z=>{const p=zParse(z.name);if(p&&p.subj.toLowerCase()===subj.toLowerCase()&&p.kind===kind)mx=Math.max(mx,p.num);});return mx+1;}
 function zMakeName(subj,kind){return subj&&kind?`${subj} - ${kind==='private'?'Pv':'R'}${zNext(subj,kind)}`:'';}
 function zPreview(){const el=document.getElementById('zName');if(el)el.value=zMakeName(document.getElementById('zSubj').value,document.getElementById('zKind').value);}
+function zSubjFill(){
+  const p=document.getElementById('zProg').value,sel=document.getElementById('zSubj');if(!sel)return;
+  sel.innerHTML='<option value="">Pilih</option>'+(ZSUBJ[p]||[]).map(x=>`<option>${x}</option>`).join('');
+  zPreview();
+}
 function setupZoneForm(){
   const old=document.getElementById('zoneForm');if(!old)return;
   const f=old.cloneNode(true);old.parentNode.replaceChild(f,old);
@@ -1001,13 +1014,14 @@ function setupZoneForm(){
     e.preventDefault();
     const prog=document.getElementById('zProg').value,subj=document.getElementById('zSubj').value,kind=document.getElementById('zKind').value;
     if(!prog||!subj)return toast('Pilih program dan mata pelajaran','e');
+    if(!(ZSUBJ[prog]||[]).includes(subj))return toast('Mata pelajaran tidak sesuai program','e');
     const name=zMakeName(subj,kind);
     if(S.zones.some(z=>z.program===prog&&z.name.toLowerCase()===name.toLowerCase()))return toast('Zona sudah ada','e');
     S.zones.push({id:Date.now(),program:prog,name,active:true});
     await saveAll();rZones();rebuildAddButtons();toast(`Zona ${name} ditambahkan!`);
-    f.reset();zPreview();
+    f.reset();zSubjFill();
   });
-  zPreview();
+  zSubjFill();
 }
 const _bindFormsBase2=bindForms;
 bindForms=function(){_bindFormsBase2();setupZoneForm();};
@@ -1016,16 +1030,16 @@ bindForms=function(){_bindFormsBase2();setupZoneForm();};
 const _saveAllBase2=saveAll;
 saveAll=async function(){S.lastSaved=new Date().toISOString();return _saveAllBase2();};
 
-/* Cetak daftar: ukuran layar iPhone 14, tanpa tombol & layout layar */
+/* Cetak daftar: kartu seperti UI, muat satu halaman layar iPhone 14 */
 function cetakRekap(){
   let pa=document.getElementById('printArea');
   if(!pa){pa=document.createElement('div');pa.id='printArea';document.body.appendChild(pa);}
-  const fmt=d=>d?new Date(d).toLocaleString('id-ID',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'-';
-  const th='<thead><tr><th>Program</th><th>Guru</th><th>Zona</th><th>Siswa</th><th>Hari</th><th>Jam</th></tr></thead>';
-  pa.innerHTML=`<div class="pa-t">Jadwal Belajar · Markaz Belajar</div>`+
-    `<div class="pa-m">Dicetak ${fmt(new Date())} · Data terakhir diinput ${fmt(S.lastSaved)}</div>`+
-    `<div class="pa-h">Kelas Reguler</div><table>${th}<tbody>${document.getElementById('sumReg').innerHTML}</tbody></table>`+
-    `<div class="pa-h">Kelas Private</div><table>${th}<tbody>${document.getElementById('sumPriv').innerHTML}</tbody></table>`;
+  const fmt=d=>d?new Date(d).toLocaleString('id-ID',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'Belum tercatat';
+  const rows=id=>[...document.getElementById(id).querySelectorAll('tr')].map(tr=>[...tr.children].map(td=>td.textContent.trim())).filter(c=>c.length>=6);
+  const sec=(title,list)=>`<div class="pa-sec">${title} · ${list.length}</div>`+
+    (list.map(c=>`<div class="pa-card ${c[0]==='preschool'?'pre':''}"><div><div class="pa-z">${c[2]}</div><div class="pa-g">${c[1]} · ${c[3]} siswa</div></div><div class="pa-r"><div>${c[4]}</div><div class="pa-j">${c[5]}</div></div></div>`).join('')||'<div class="pa-g">Belum ada data</div>');
+  pa.innerHTML=`<div class="pa-hd"><div><div class="pa-ttl">Jadwal Belajar</div><div class="pa-sub">Markaz Belajar</div></div><div class="pa-dt">Dicetak ${fmt(new Date())}<br>Data terakhir diinput ${fmt(S.lastSaved)}</div></div>`+
+    sec('Kelas Reguler',rows('sumReg'))+sec('Kelas Private',rows('sumPriv'))+`<div class="pa-ft">Markaz Belajar</div>`;
   window.print();
 }
 
