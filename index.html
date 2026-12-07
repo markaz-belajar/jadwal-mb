@@ -876,7 +876,7 @@ async function saveAll(){
   localStorage.setItem('mbt',JSON.stringify(S.teachers));localStorage.setItem('mbz',JSON.stringify(S.zones));
   localStorage.setItem('mbs',JSON.stringify(S.students));localStorage.setItem('mbsc',JSON.stringify(S.schedules));
   localStorage.setItem('mbh',JSON.stringify(S.holidays));
-  try{await callApi({action:'save',data:JSON.stringify(d)});}catch{}
+  try{await fetch(SCRIPT_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({action:'save',data:JSON.stringify(d)})});}catch{}
 }
 
 /* Detail siswa dari tab Kelola: Edit, Off/On, Hapus di dalam popup */
