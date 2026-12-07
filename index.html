@@ -466,6 +466,21 @@ body{background:#F4F6FA;}
 /* ══ UKURAN BADGE TIPE KELAS LEBIH KECIL ══ */
 .tg{font-size:7px;padding:1px 4px;letter-spacing:.03em;}
 
+
+/* ══ CETAK DAFTAR (ukuran layar iPhone 14) ══ */
+#printArea{display:none;}
+#printArea table{width:100%;border-collapse:collapse;font-size:10px;margin-bottom:8px;}
+#printArea th,#printArea td{border-bottom:1px solid #ccc;padding:4px 3px;text-align:left;color:#000;}
+#printArea th{font-weight:700;}
+#printArea .pa-t{font-size:14px;font-weight:800;color:#000;margin-bottom:2px;}
+#printArea .pa-m{font-size:9px;color:#444;margin-bottom:8px;}
+#printArea .pa-h{font-size:11px;font-weight:800;color:#000;margin:8px 0 4px;}
+@media print{
+  @page{size:390px 844px;margin:12px;}
+  body *{visibility:hidden!important;}
+  #printArea,#printArea *{visibility:visible!important;}
+  #printArea{display:block!important;position:absolute;left:0;top:0;width:100%;background:#fff;}
+}
 </style>
 </head>
 <body>
@@ -548,7 +563,7 @@ body{background:#F4F6FA;}
     <div class="view" id="view-summary">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;" class="no-print">
         <div style="font-family:var(--font-display);font-size:16px;font-weight:800;color:var(--ink);">Rekap Jadwal</div>
-        <button class="btn-print" onclick="window.print()">
+        <button class="btn-print" onclick="cetakRekap()">
           <svg viewBox="0 0 24 24"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
           Cetak
         </button>
@@ -612,7 +627,7 @@ body{background:#F4F6FA;}
       <div id="msub-zones">
         <div class="card">
           <div class="ctitle"><svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>Tambah Zona</div>
-          <form id="zoneForm"><div class="gr3"><div class="fg"><div class="fl">Program</div><select id="zProg" class="inp"><option value="">Pilih</option><option value="preschool">Preschool</option><option value="elementary">Elementary</option></select></div><div class="fg"><div class="fl">Nama Zona</div><input id="zName" class="inp" placeholder="mis. R1-A"></div><div class="fg"><div class="fl">&nbsp;</div><button type="submit" class="btn btn-g" style="width:100%;">Tambah</button></div></div></form>
+          <form id="zoneForm"><div class="gr3"><div class="fg"><div class="fl">Program</div><select id="zProg" class="inp" onchange="zPreview()"><option value="">Pilih</option><option value="preschool">Preschool</option><option value="elementary">Elementary</option></select></div><div class="fg"><div class="fl">Mata Pelajaran</div><select id="zSubj" class="inp" onchange="zPreview()"><option value="">Pilih</option><option>Calistung</option><option>MTK</option><option>Eng</option><option>Mapel</option><option>Tahfidz</option></select></div><div class="fg"><div class="fl">Jenis</div><select id="zKind" class="inp" onchange="zPreview()"><option value="regular">Reguler (R)</option><option value="private">Private (Pv)</option></select></div></div><div class="gr2" style="margin-top:10px;"><div class="fg"><div class="fl">Nama Zona (otomatis)</div><input id="zName" class="inp" readonly placeholder="pilih program &amp; mapel"></div><div class="fg"><div class="fl">&nbsp;</div><button type="submit" class="btn btn-g" style="width:100%;">Tambah</button></div></div></form>
         </div>
         <div class="card"><table class="dtbl"><thead><tr><th>Program</th><th>Zona</th><th>Siswa</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="zonesTbl"></tbody></table></div>
       </div>
@@ -859,7 +874,7 @@ function callApi(params){
 async function loadData(){
   try{
     const r=await callApi({action:'load'});
-    if(r.success&&r.data){S.teachers=r.data.teachers||[...DEF_T];S.zones=r.data.zones||[];S.students=r.data.students||[];S.schedules=r.data.schedules||[];S.holidays=r.data.holidays||[];S.ignoredSheet=r.data.ignoredSheet||[];}
+    if(r.success&&r.data){S.teachers=r.data.teachers||[...DEF_T];S.zones=r.data.zones||[];S.students=r.data.students||[];S.schedules=r.data.schedules||[];S.holidays=r.data.holidays||[];S.ignoredSheet=r.data.ignoredSheet||[];S.lastSaved=r.data.lastSaved||'';}
     else S.teachers=[...DEF_T.map(t=>({...t}))];
   }catch{
     S.teachers=JSON.parse(localStorage.getItem('mbt')||'null')||DEF_T.map(t=>({...t}));
@@ -873,7 +888,7 @@ async function loadData(){
   S.students.forEach(s=>{if(s.active==null)s.active=true;});
 }
 async function saveAll(){
-  const d={teachers:S.teachers,zones:S.zones,students:S.students,schedules:S.schedules,holidays:S.holidays,ignoredSheet:S.ignoredSheet||[]};
+  const d={teachers:S.teachers,zones:S.zones,students:S.students,schedules:S.schedules,holidays:S.holidays,ignoredSheet:S.ignoredSheet||[],lastSaved:S.lastSaved||''};
   localStorage.setItem('mbt',JSON.stringify(S.teachers));localStorage.setItem('mbz',JSON.stringify(S.zones));
   localStorage.setItem('mbs',JSON.stringify(S.students));localStorage.setItem('mbsc',JSON.stringify(S.schedules));
   localStorage.setItem('mbh',JSON.stringify(S.holidays));
@@ -973,6 +988,46 @@ function renderStudGrouped(){
 }
 const _rStudBase2=rStud;
 rStud=function(){_rStudBase2();renderStudGrouped();};
+
+/* Zona: nama otomatis dari mata pelajaran + jenis (R = reguler, Pv = private) + nomor berikutnya */
+function zParse(n){const m=String(n||'').match(/^(.+?)\s*-\s*(Pv|R)(\d+)$/i);return m?{subj:m[1].trim(),kind:m[2].toLowerCase()==='pv'?'private':'regular',num:parseInt(m[3],10)}:null;}
+function zNext(subj,kind){let mx=0;S.zones.forEach(z=>{const p=zParse(z.name);if(p&&p.subj.toLowerCase()===subj.toLowerCase()&&p.kind===kind)mx=Math.max(mx,p.num);});return mx+1;}
+function zMakeName(subj,kind){return subj&&kind?`${subj} - ${kind==='private'?'Pv':'R'}${zNext(subj,kind)}`:'';}
+function zPreview(){const el=document.getElementById('zName');if(el)el.value=zMakeName(document.getElementById('zSubj').value,document.getElementById('zKind').value);}
+function setupZoneForm(){
+  const old=document.getElementById('zoneForm');if(!old)return;
+  const f=old.cloneNode(true);old.parentNode.replaceChild(f,old);
+  f.addEventListener('submit',async e=>{
+    e.preventDefault();
+    const prog=document.getElementById('zProg').value,subj=document.getElementById('zSubj').value,kind=document.getElementById('zKind').value;
+    if(!prog||!subj)return toast('Pilih program dan mata pelajaran','e');
+    const name=zMakeName(subj,kind);
+    if(S.zones.some(z=>z.program===prog&&z.name.toLowerCase()===name.toLowerCase()))return toast('Zona sudah ada','e');
+    S.zones.push({id:Date.now(),program:prog,name,active:true});
+    await saveAll();rZones();rebuildAddButtons();toast(`Zona ${name} ditambahkan!`);
+    f.reset();zPreview();
+  });
+  zPreview();
+}
+const _bindFormsBase2=bindForms;
+bindForms=function(){_bindFormsBase2();setupZoneForm();};
+
+/* Waktu data terakhir diinput */
+const _saveAllBase2=saveAll;
+saveAll=async function(){S.lastSaved=new Date().toISOString();return _saveAllBase2();};
+
+/* Cetak daftar: ukuran layar iPhone 14, tanpa tombol & layout layar */
+function cetakRekap(){
+  let pa=document.getElementById('printArea');
+  if(!pa){pa=document.createElement('div');pa.id='printArea';document.body.appendChild(pa);}
+  const fmt=d=>d?new Date(d).toLocaleString('id-ID',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'-';
+  const th='<thead><tr><th>Program</th><th>Guru</th><th>Zona</th><th>Siswa</th><th>Hari</th><th>Jam</th></tr></thead>';
+  pa.innerHTML=`<div class="pa-t">Jadwal Belajar · Markaz Belajar</div>`+
+    `<div class="pa-m">Dicetak ${fmt(new Date())} · Data terakhir diinput ${fmt(S.lastSaved)}</div>`+
+    `<div class="pa-h">Kelas Reguler</div><table>${th}<tbody>${document.getElementById('sumReg').innerHTML}</tbody></table>`+
+    `<div class="pa-h">Kelas Private</div><table>${th}<tbody>${document.getElementById('sumPriv').innerHTML}</tbody></table>`;
+  window.print();
+}
 
 /* ══ INIT ══ */
 document.addEventListener('DOMContentLoaded',async()=>{
