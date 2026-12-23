@@ -869,7 +869,7 @@ function setGreetDate(){
 /* ══ API ══ */
 function callApi(params){
   return new Promise((res,rej)=>{
-    const cb='cb_'+Date.now();
+    const cb='cb_'+Date.now()+'_'+Math.floor(Math.random()*1e6);
     const url=SCRIPT_URL+'?'+new URLSearchParams({...params,callback:cb});
     const el=document.createElement('script');let done=false;
     window[cb]=d=>{done=true;delete window[cb];el.remove();res(d);};
@@ -878,28 +878,66 @@ function callApi(params){
     el.src=url;document.head.appendChild(el);
   });
 }
-async function loadData(){
+/* Penyimpanan aman: hanya menyimpan kalau data server sudah termuat dan versinya masih sama */
+let antreSimpan=Promise.resolve(),nomorUbah=0,generasi=0;
+function pakaiData(d){
+  S.teachers=d.teachers||[];S.zones=d.zones||[];S.students=d.students||[];S.schedules=d.schedules||[];S.holidays=d.holidays||[];
+  S.ignoredSheet=d.ignoredSheet||[];S.lastSaved=d.lastSaved||'';
+  if(!S.teachers.length)S.teachers=DEF_T.map(t=>({...t}));
+  [S.teachers,S.zones,S.students].forEach(a=>a.forEach(x=>{if(x.active==null)x.active=true;}));
+}
+function simpanCadangan(){
+  try{localStorage.setItem('mb_cache',JSON.stringify({teachers:S.teachers,zones:S.zones,students:S.students,schedules:S.schedules,holidays:S.holidays,ignoredSheet:S.ignoredSheet,lastSaved:S.lastSaved}));}catch(e){}
+}
+async function muatServer(){
+  const awal=nomorUbah;
   try{
     const r=await callApi({action:'load'});
-    if(r.success&&r.data){S.teachers=r.data.teachers||[...DEF_T];S.zones=r.data.zones||[];S.students=r.data.students||[];S.schedules=r.data.schedules||[];S.holidays=r.data.holidays||[];S.ignoredSheet=r.data.ignoredSheet||[];S.lastSaved=r.data.lastSaved||'';}
-    else S.teachers=[...DEF_T.map(t=>({...t}))];
-  }catch{
-    S.teachers=JSON.parse(localStorage.getItem('mbt')||'null')||DEF_T.map(t=>({...t}));
-    S.zones=JSON.parse(localStorage.getItem('mbz')||'[]');
-    S.students=JSON.parse(localStorage.getItem('mbs')||'[]');
-    S.schedules=JSON.parse(localStorage.getItem('mbsc')||'[]');
-    S.holidays=JSON.parse(localStorage.getItem('mbh')||'[]');
+    if(!r.success||!r.data||typeof r.data.version!=='number')throw new Error(r.error||'Server belum diperbarui');
+    if(awal!==nomorUbah)return; /* ada perubahan baru selagi memuat, jangan ditimpa */
+    pakaiData(r.data);S.version=r.data.version;S.loaded=true;simpanCadangan();
+  }catch(e){
+    if(awal!==nomorUbah)return;
+    S.loaded=false;
+    let c=null;try{c=JSON.parse(localStorage.getItem('mb_cache')||'null');}catch(x){}
+    pakaiData(c||{});
+    toast('Gagal memuat dari server. Jangan input dulu, tekan Refresh.','e');
   }
-  S.teachers.forEach(t=>{if(t.active==null)t.active=true;});
-  S.zones.forEach(z=>{if(z.active==null)z.active=true;});
-  S.students.forEach(s=>{if(s.active==null)s.active=true;});
 }
-async function saveAll(){
-  const d={teachers:S.teachers,zones:S.zones,students:S.students,schedules:S.schedules,holidays:S.holidays,ignoredSheet:S.ignoredSheet||[],lastSaved:S.lastSaved||''};
-  localStorage.setItem('mbt',JSON.stringify(S.teachers));localStorage.setItem('mbz',JSON.stringify(S.zones));
-  localStorage.setItem('mbs',JSON.stringify(S.students));localStorage.setItem('mbsc',JSON.stringify(S.schedules));
-  localStorage.setItem('mbh',JSON.stringify(S.holidays));
-  try{await fetch(SCRIPT_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({action:'save',data:JSON.stringify(d)})});}catch{}
+async function loadData(){await antreSimpan;await muatServer();}
+function gambarUlang(){rAll();rSched();rSummary();}
+function saveAll(){
+  nomorUbah++;
+  const gen=generasi;
+  const isi=JSON.stringify({teachers:S.teachers,zones:S.zones,students:S.students,schedules:S.schedules,holidays:S.holidays,ignoredSheet:S.ignoredSheet||[],lastSaved:S.lastSaved||''});
+  const tugas=antreSimpan.then(()=>kirim(isi,gen));
+  antreSimpan=tugas.catch(()=>{});
+  return tugas;
+}
+async function batalSimpan(pesan){
+  generasi++;
+  await muatServer();gambarUlang();
+  alert(pesan);
+  throw new Error(pesan);
+}
+async function kirim(isi,gen){
+  if(gen!==generasi)throw new Error('Dibatalkan');
+  if(!S.loaded)return batalSimpan('BELUM DISIMPAN: data server belum termuat. Cek internet, tekan Refresh, lalu ulangi.');
+  const data=JSON.stringify({...JSON.parse(isi),baseVersion:S.version});
+  const post=async paksa=>{
+    const res=await fetch(SCRIPT_URL,{method:'POST',body:new URLSearchParams({action:'save',data,paksa})});
+    return res.json();
+  };
+  let r;
+  try{
+    r=await post('0');
+    if(r.code==='HAPUS_BANYAK'){
+      if(!confirm(`PERINGATAN: banyak data akan hilang (${r.error}). Tetap simpan?`))return batalSimpan('Penyimpanan dibatalkan.');
+      r=await post('1');
+    }
+  }catch(e){return batalSimpan('Koneksi terputus. Periksa apakah perubahan terakhir sudah masuk.');}
+  if(!r.success)return batalSimpan(r.code==='BASI'?'BELUM DISIMPAN: data sudah diubah dari perangkat lain. Data terbaru sudah dimuat, silakan ulangi.':'BELUM DISIMPAN: '+(r.error||'kesalahan server'));
+  S.version=r.version;simpanCadangan();
 }
 
 /* Detail siswa dari tab Kelola: Edit, Off/On, Hapus di dalam popup */
@@ -913,10 +951,12 @@ function openStudKelola(id){
 
 /* Sinkron otomatis dari spreadsheet: siswa baru langsung masuk, tanpa import manual */
 async function autoSyncSheets(){
+  if(!isAdmin)return; /* pengunjung biasa tidak pernah menulis ke server */
   try{
     const res=await fetch(SHEET_URL),text=await res.text();
     const json=JSON.parse(text.replace(/^\/\*O_o\*\/\s*google\.visualization\.Query\.setResponse\(/,'').replace(/\);?\s*$/,''));
     sheetData=json.table.rows.map(r=>({name:(r.c[2]?.v||'').toString().trim(),program:parseProgram(r.c[23]?.v||''),grade:parseGrade(r.c[9]?.v||'')})).filter(r=>r.name&&r.name!=='-'&&r.name.length>1);
+    await loadData();if(!S.loaded)return;
     const ign=S.ignoredSheet||[];let added=0;
     sheetData.forEach(x=>{
       const k=x.name.toLowerCase();
@@ -1047,7 +1087,6 @@ function cetakRekap(){
 document.addEventListener('DOMContentLoaded',async()=>{
   setGreetDate();
   await loadData();
-  autoSyncSheets();setInterval(autoSyncSheets,300000);
   document.getElementById('LS').style.display='none';
   setTimeout(()=>document.getElementById('splash').classList.add('hidden'),2200);
   ['wbStart','wbEnd','ewStart','ewEnd'].forEach(id=>{
@@ -1060,6 +1099,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   });
   if(localStorage.getItem('mb_adm')==='1'){isAdmin=true;showAdminUI();}
   bindForms();rAll();rSched();refreshBills();
+  autoSyncSheets();setInterval(autoSyncSheets,300000);
 });
 
 async function doRefresh(){await loadData();rAll();rSched();refreshBills();toast('Data diperbarui');}
@@ -1095,7 +1135,7 @@ function doLogin(){
   if(u===ADMIN_USER&&p===ADMIN_PASS){
     isAdmin=true;localStorage.setItem('mb_adm','1');showAdminUI();hideOv('loginOv');
     document.getElementById('lUser').value='';document.getElementById('lPass').value='';err.style.display='none';
-    sw('schedule');tnbOn(document.getElementById('tnb-schedule'));showSplash(1600);toast('Selamat datang, Admin!');
+    sw('schedule');tnbOn(document.getElementById('tnb-schedule'));showSplash(1600);toast('Selamat datang, Admin!');autoSyncSheets();
   }else{err.style.display='block';}
 }
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&document.getElementById('loginOv').classList.contains('show'))doLogin();});
